@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mera Notepad</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#eceef2; --text:#1b1e24; --muted:#6b7280;
+    --border:#d9dde3; --accent:#2563eb; --accent-text:#ffffff; --danger:#dc2626;
+    --ok:#15803d; --warn:#b45309; --shadow:0 8px 30px rgba(0,0,0,.18);
+  }
+  html[data-theme="dark"]{
+    --bg:#121418; --surface:#1b1e24; --surface2:#242833; --text:#eceef2; --muted:#9aa3b2;
+    --border:#333947; --accent:#3b82f6; --accent-text:#ffffff; --danger:#f87171;
+    --ok:#4ade80; --warn:#fbbf24; --shadow:0 8px 30px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+  button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px}
+  button:hover{background:var(--surface2)}
+  button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{color:var(--danger)}
+  input,textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px}
+  input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+
+  header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  header .logo{font-weight:700;font-size:18px;margin-right:2px}
+  header .spacer{flex:1}
+  #status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  #status .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+  #status.ok .dot{background:var(--ok)} #status.busy .dot{background:var(--warn)} #status.err .dot{background:var(--danger)}
+  #menuBtn{display:none}
+
+  #layout{flex:1;display:flex;min-height:0;position:relative}
+  aside{width:300px;flex:none;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+  aside .side-head{padding:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+  #search{padding:8px 10px;width:100%}
+  #noteList{flex:1;overflow-y:auto;padding:6px}
+  .note-item{padding:10px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+  .note-item:hover{background:var(--surface2)}
+  .note-item.active{background:var(--surface2);border-color:var(--border)}
+  .note-item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note-item .m{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px}
+  .note-item .s{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .empty-list{padding:16px;color:var(--muted);font-size:14px;text-align:center}
+  .code{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
+
+  main{flex:1;display:flex;flex-direction:column;min-width:0;padding:14px;gap:8px}
+  #titleInput{font-size:22px;font-weight:700;padding:10px 12px;border:none;background:transparent;width:100%}
+  #titleInput:focus{outline:none;background:var(--surface)}
+  #metaRow{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:0 4px;align-items:center}
+  #conflictBar{display:none;background:var(--surface2);border:1px solid var(--warn);color:var(--text);border-radius:10px;padding:10px 12px;font-size:14px}
+  #bodyInput{flex:1;width:100%;resize:none;padding:14px;font-size:16px;line-height:1.6;min-height:180px}
+  #toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  #toolbar .spacer{flex:1}
+
+  .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
+  .modal-back.open{display:flex}
+  .modal{background:var(--surface);color:var(--text);border-radius:14px;box-shadow:var(--shadow);max-width:520px;width:100%;max-height:92vh;overflow-y:auto;padding:20px}
+  .modal h2{margin:0 0 6px;font-size:19px}
+  .modal p{color:var(--muted);font-size:14px;line-height:1.55}
+  .field{margin:12px 0}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+  .field input{width:100%;padding:9px 11px}
+  .field .hint{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .modal .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  #testResult{font-size:14px;margin-top:12px;line-height:1.55;display:none;border-radius:10px;padding:10px 12px;background:var(--surface2)}
+  #testResult.ok{color:var(--ok)} #testResult.err{color:var(--danger)}
+
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:760px){
+    #menuBtn{display:inline-block}
+    aside{position:absolute;top:0;bottom:0;left:0;z-index:40;width:82vw;max-width:320px;transform:translateX(-105%);transition:transform .25s;box-shadow:var(--shadow)}
+    aside.open{transform:translateX(0)}
+    main{padding:10px}
+    #titleInput{font-size:19px}
+    header .logo{font-size:16px}
+    #status{order:5;width:100%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button id="menuBtn" type="button" aria-label="Notes ki list">☰</button>
+  <div class="logo">📝 Mera Notepad</div>
+  <div id="status"><span class="dot"></span><span id="statusText">Tayyar hai</span></div>
+  <div class="spacer"></div>
+  <button id="refreshBtn" type="button">↻ Taaza karo</button>
+  <button id="themeBtn" type="button" aria-label="Dark / light mode">🌙</button>
+  <button id="settingsBtn" type="button">⚙ Settings</button>
+</header>
+
+<div id="layout">
+  <aside id="sidebar">
+    <div class="side-head">
+      <button id="newBtn" type="button" class="primary">+ Naya note</button>
+      <input id="search" type="search" placeholder="Note dhoondo (title, text ya code)…">
+    </div>
+    <div id="noteList"></div>
+  </aside>
+
+  <main>
+    <input id="titleInput" type="text" placeholder="Note ka title likho…" autocomplete="off">
+    <div id="metaRow">
+      <span>Code: <span class="code" id="noteCode">—</span></span>
+      <span id="counts">0 alfaaz · 0 characters</span>
+      <span id="savedAt"></span>
+    </div>
+    <div id="conflictBar">⚠ Doosri device se is note mein tabdeeli aayi hai. Tumhari likhai mehfooz hai — save karne par tumhari wali rahegi. Doosri wali dekhni ho to pehle apna text copy kar lo, phir “Taaza karo” dabao.</div>
+    <textarea id="bodyInput" placeholder="Yahan likho… khud-ba-khud save ho jayega."></textarea>
+    <div id="toolbar">
+      <button id="copyBtn" type="button">Text copy karo</button>
+      <button id="downloadBtn" type="button">.txt download</button>
+      <div class="spacer"></div>
+      <button id="deleteBtn" type="button" class="danger">Note delete karo</button>
+    </div>
+  </main>
+</div>
+
+<div class="modal-back" id="settingsBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">⚙ GitHub Sync Settings</h2>
+    <p>PC aur mobile par wohi notes dekhne ke liye apni <b>private</b> GitHub repo ki maloomat yahan dalo. Notes us repo ki <span class="code">notes.json</span> file mein save honge.</p>
+    <p><b>Token sirf is browser mein rehta hai</b> (localStorage mein) aur sirf <span class="code">api.github.com</span> ko bheja jata hai. Token kisi ko mat do, aur page wali public repo mein kabhi mat likho.</p>
+
+    <div class="field">
+      <label for="ghOwner">GitHub username</label>
+      <input id="ghOwner" type="text" autocomplete="off" placeholder="maslan: user4partym">
+    </div>
+    <div class="field">
+      <label for="ghRepo">Private data repo ka naam</label>
+      <input id="ghRepo" type="text" autocomplete="off" placeholder="maslan: mera-notepad-data">
+      <div class="hint">Ye repo <b>private</b> honi chahiye. Page wali repo se alag rakho.</div>
+    </div>
+    <div class="field">
+      <label for="ghBranch">Branch</label>
+      <input id="ghBranch" type="text" autocomplete="off" placeholder="main">
+    </div>
+    <div class="field">
+      <label for="ghToken">GitHub token</label>
+      <input id="ghToken" type="password" autocomplete="off" placeholder="Token yahan paste karo">
+      <div class="hint" id="tokenHint">Fine-grained token banao: sirf data repo tak rasai, “Contents” permission <b>Read and write</b>.</div>
+    </div>
+
+    <div id="testResult"></div>
+
+    <div class="row">
+      <button id="testBtn" type="button">Connection test karo</button>
+      <button id="saveSettingsBtn" type="button" class="primary">Save karo</button>
+      <button id="disconnectBtn" type="button" class="danger">Sync band karo (token hatao)</button>
+      <button id="closeSettingsBtn" type="button">Band karo</button>
+    </div>
+    <p>Token na dalo to notepad sirf is device par chalega (local mode) — notes isi browser mein save honge, doosri device par nahi dikhenge.</p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/*PURE-START*/
+function makeCode(existing){
+  var chars="abcdefghjkmnpqrstuvwxyz23456789", code="";
+  do{
+    code="";
+    for(var i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
+  }while(existing && existing.indexOf(code)!==-1);
+  return code;
+}
+function makeId(){
+  return Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+}
+function utf8ToBase64(str){
+  var bytes=new TextEncoder().encode(str), bin="";
+  for(var i=0;i<bytes.length;i+=0x8000){
+    bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  }
+  return btoa(bin);
+}
+function base64ToUtf8(b64){
+  var bin=atob(String(b64).replace(/\s/g,"")), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+/* Do note lists ko mila kar ek list: har note ki sab se nayi (updatedAt) wali
+   shakal jeet-ti hai. Delete shuda notes tombstone (deleted:true) ke tor par
+   rehte hain taake doosri device se purana note wapas zinda na ho jaye.
+   forceLocalId wala note hamesha local se liya jata hai (jo abhi likha ja raha hai). */
+function mergeNotes(local,remote,forceLocalId){
+  var map={}, order=[];
+  function put(n,force){
+    if(!n||!n.id) return;
+    if(!map[n.id]){ map[n.id]=n; order.push(n.id); return; }
+    var cur=map[n.id];
+    if(force){ map[n.id]=n; return; }
+    if((n.updatedAt||0)>(cur.updatedAt||0)) map[n.id]=n;
+    else if((n.updatedAt||0)===(cur.updatedAt||0)&&n.deleted&&!cur.deleted) map[n.id]=n;
+  }
+  (remote||[]).forEach(function(n){put(n,false);});
+  (local||[]).forEach(function(n){put(n,!!forceLocalId&&n.id===forceLocalId);});
+  return order.map(function(id){return map[id];});
+}
+function countWords(text){
+  var t=String(text||"").trim();
+  return t?t.split(/\s+/).length:0;
+}
+/*PURE-END*/
+
+var LS_NOTES="meraNotepad.notes.v1", LS_SETTINGS="meraNotepad.settings.v1",
+    LS_THEME="meraNotepad.theme", LS_ACTIVE="meraNotepad.activeId";
+var DATA_PATH="notes.json";
+
+var notes=[], activeId=null, settings={owner:"",repo:"",branch:"main",token:""};
+var dirty=false, syncing=false, syncQueued=false, lastSavedAt=null, saveTimer=null;
+
+function $(id){return document.getElementById(id);}
+function visibleNotes(){return notes.filter(function(n){return !n.deleted;})
+  .sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);});}
+function activeNote(){for(var i=0;i<notes.length;i++) if(notes[i].id===activeId&&!notes[i].deleted) return notes[i]; return null;}
+function syncConfigured(){return !!(settings.owner&&settings.repo&&settings.token);}
+
+function loadLocal(){
+  try{ notes=JSON.parse(localStorage.getItem(LS_NOTES)||"[]"); }catch(e){ notes=[]; }
+  if(!Array.isArray(notes)) notes=[];
+  try{ var s=JSON.parse(localStorage.getItem(LS_SETTINGS)||"{}"); if(s) settings=Object.assign(settings,s); }catch(e){}
+  activeId=localStorage.getItem(LS_ACTIVE)||null;
+}
+function saveLocal(){
+  try{
+    localStorage.setItem(LS_NOTES,JSON.stringify(notes));
+    if(activeId) localStorage.setItem(LS_ACTIVE,activeId);
+  }catch(e){ setStatus("Browser storage bhara hua hai — note download kar lo","err"); }
+}
+function saveSettingsLocal(){
+  try{ localStorage.setItem(LS_SETTINGS,JSON.stringify(settings)); }catch(e){}
+}
+
+function setStatus(text,kind){
+  $("statusText").textContent=text;
+  $("status").className=kind||"";
+}
+function fmtTime(ts){
+  if(!ts) return "";
+  var d=new Date(ts);
+  return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+" · "+d.toLocaleDateString();
+}
+function showSaved(){
+  $("savedAt").textContent=lastSavedAt?("Aakhri save: "+fmtTime(lastSavedAt)):"";
+}
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2600);
+}
+
+function newNote(title,body){
+  var codes=notes.map(function(n){return n.code;});
+  var now=Date.now();
+  var n={id:makeId(),code:makeCode(codes),title:title||"",body:body||"",
+         createdAt:now,updatedAt:now,deleted:false};
+  notes.push(n); return n;
+}
+function ensureNote(){
+  var vis=visibleNotes();
+  if(!vis.length){
+    var n=newNote("Khush aamdeed 👋",
+      "Ye tumhara apna online notepad hai.\n\n"+
+      "• Jo likho ge, khud-ba-khud save ho jayega.\n"+
+      "• PC aur mobile dono par wohi notes dekhne ke liye ⚙ Settings mein GitHub sync laga lo.\n"+
+      "• Sync ke baghair notes sirf is device par rahenge (local mode).");
+    activeId=n.id; saveLocal(); return;
+  }
+  if(!activeNote()) activeId=vis[0].id;
+}
+
+function renderList(){
+  var q=$("search").value.trim().toLowerCase();
+  var list=$("noteList"); list.textContent="";
+  var vis=visibleNotes().filter(function(n){
+    if(!q) return true;
+    return (n.title||"").toLowerCase().indexOf(q)!==-1||
+           (n.body||"").toLowerCase().indexOf(q)!==-1||
+           ("/"+(n.code||"")).indexOf(q)!==-1;
+  });
+  if(!vis.length){
+    var d=document.createElement("div"); d.className="empty-list";
+    d.textContent=q?"Koi note nahi mila.":"Abhi koi note nahi hai.";
+    list.appendChild(d); return;
+  }
+  vis.forEach(function(n){
+    var item=document.createElement("div");
+    item.className="note-item"+(n.id===activeId?" active":"");
+    var t=document.createElement("div"); t.className="t";
+    t.textContent=n.title||"Bina title note";
+    var m=document.createElement("div"); m.className="m";
+    var c=document.createElement("span"); c.className="code"; c.textContent="/"+n.code;
+    var dt=document.createElement("span"); dt.textContent=fmtTime(n.updatedAt);
+    m.appendChild(c); m.appendChild(dt);
+    var s=document.createElement("div"); s.className="s";
+    s.textContent=(n.body||"").replace(/\s+/g," ").slice(0,90);
+    item.appendChild(t); item.appendChild(m); item.appendChild(s);
+    item.addEventListener("click",function(){ openNote(n.id); });
+    list.appendChild(item);
+  });
+}
+function renderEditor(keepFocus){
+  var n=activeNote(); if(!n) return;
+  if(document.activeElement!==$("titleInput")||!keepFocus) $("titleInput").value=n.title||"";
+  if(document.activeElement!==$("bodyInput")||!keepFocus) $("bodyInput").value=n.body||"";
+  $("noteCode").textContent="/"+n.code;
+  updateCounts(); showSaved();
+}
+function updateCounts(){
+  var body=$("bodyInput").value;
+  $("counts").textContent=countWords(body)+" alfaaz · "+body.length+" characters";
+}
+function openNote(id){
+  if(dirty) flushSave();
+  activeId=id; dirty=false; $("conflictBar").style.display="none";
+  saveLocal(); renderList(); renderEditor(false);
+  $("sidebar").classList.remove("open");
+}
+
+/* ---------- GitHub sync (Contents API) ---------- */
+function ghHeaders(){
+  return {"Authorization":"Bearer "+settings.token,
+          "Accept":"application/vnd.github+json",
+          "X-GitHub-Api-Version":"2022-11-28"};
+}
+function ghUrl(path){
+  return "https://api.github.com/repos/"+encodeURIComponent(settings.owner)+"/"+
+         encodeURIComponent(settings.repo)+path;
+}
+function ghErrorText(status){
+  if(status===401) return "Token ghalat hai ya khatam ho gaya hai. Naya token bana kar Settings mein dalo.";
+  if(status===403) return "Token ko is repo ki ijazat nahi hai. Token mein data repo aur “Contents: Read and write” check karo.";
+  if(status===404) return "Repo nahi mili. Username aur repo ka naam check karo — private repo ke liye token ko us repo tak rasai bhi chahiye.";
+  if(status===409||status===422) return "Doosri device se takrao hua, dobara koshish ho rahi hai…";
+  return "GitHub ne jawab diya: HTTP "+status+". Thodi dair baad phir koshish karo.";
+}
+/* Remote notes lao. File na ho to {notes:[], sha:null}. */
+function fetchRemote(){
+  var url=ghUrl("/contents/"+DATA_PATH)+"?ref="+encodeURIComponent(settings.branch||"main");
+  return fetch(url,{headers:ghHeaders(),cache:"no-store"}).then(function(res){
+    if(res.status===404) return {notes:[],sha:null};
+    if(!res.ok) throw new Error(ghErrorText(res.status));
+    return res.json().then(function(j){
+      var parsed=[];
+      try{
+        var data=JSON.parse(base64ToUtf8(j.content||""));
+        parsed=Array.isArray(data)?data:(data.notes||[]);
+      }catch(e){ parsed=[]; }
+      return {notes:parsed,sha:j.sha};
+    });
+  });
+}
+function putRemote(merged,sha){
+  var payload={version:1,savedAt:new Date().toISOString(),notes:merged};
+  var body={message:"Notepad sync "+new Date().toISOString(),
+            content:utf8ToBase64(JSON.stringify(payload)),
+            branch:settings.branch||"main"};
+  if(sha) body.sha=sha;
+  return fetch(ghUrl("/contents/"+DATA_PATH),{
+    method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ghHeaders()),
+    body:JSON.stringify(body)
+  }).then(function(res){
+    if(res.status===409||res.status===422){
+      var err=new Error("conflict"); err.conflict=true; throw err;
+    }
+    if(!res.ok) throw new Error(ghErrorText(res.status));
+    return res.json();
+  });
+}
+/* Merge karke remote par bhejo; takrao (409) par taaza copy la kar ek dafa phir. */
+function pushSync(attempt){
+  attempt=attempt||0;
+  return fetchRemote().then(function(remote){
+    var forceId=dirty?activeId:null;
+    var merged=mergeNotes(notes,remote.notes,forceId);
+    return putRemote(merged,remote.sha).then(function(){
+      notes=merged; saveLocal();
+      return merged;
+    });
+  }).catch(function(err){
+    if(err&&err.conflict&&attempt<1) return pushSync(attempt+1);
+    throw err;
+  });
+}
+function runSync(){
+  if(!syncConfigured()){
+    lastSavedAt=Date.now(); showSaved();
+    setStatus("Local save hai (sync band hai)","ok");
+    return Promise.resolve();
+  }
+  if(syncing){ syncQueued=true; return Promise.resolve(); }
+  syncing=true; setStatus("Sync ho raha hai…","busy");
+  return pushSync(0).then(function(){
+    dirty=false; lastSavedAt=Date.now(); showSaved();
+    setStatus("Save ho gaya ✓ GitHub sync","ok");
+    renderList(); renderEditor(true);
+  }).catch(function(err){
+    if(!navigator.onLine) setStatus("Offline — local save hai, online hote hi sync hoga","err");
+    else setStatus("Sync nahi hua: "+(err&&err.message?err.message:"masla aa gaya")+" (local save hai)","err");
+  }).then(function(){
+    syncing=false;
+    if(syncQueued){ syncQueued=false; runSync(); }
+  });
+}
+/* Doosri device ki tabdeeli lao, lekin jo note abhi likha ja raha hai use mat chhedo. */
+function refreshRemote(manual){
+  if(!syncConfigured()){
+    if(manual) toast("Sync band hai — Settings mein GitHub laga lo, phir PC/mobile dono par notes dikhenge.");
+    return Promise.resolve();
+  }
+  if(syncing) return Promise.resolve();
+  if(manual) setStatus("Taaza notes la raha hoon…","busy");
+  return fetchRemote().then(function(remote){
+    var open=activeNote();
+    var remoteOpen=null;
+    remote.notes.forEach(function(n){ if(open&&n.id===open.id) remoteOpen=n; });
+    var conflict=!!(dirty&&open&&remoteOpen&&!remoteOpen.deleted&&
+      (remoteOpen.updatedAt||0)>(open.updatedAt||0));
+    notes=mergeNotes(notes,remote.notes,dirty?activeId:null);
+    ensureNote(); saveLocal(); renderList();
+    if(!dirty) renderEditor(false); else renderEditor(true);
+    $("conflictBar").style.display=conflict?"block":"none";
+    lastSavedAt=Date.now(); showSaved();
+    setStatus(conflict?"Doosri device se tabdeeli aayi hai":"Taaza hai ✓ GitHub sync",conflict?"busy":"ok");
+    if(manual&&!conflict) toast("Notes taaza ho gaye ✓");
+  }).catch(function(err){
+    setStatus(!navigator.onLine?"Offline — local notes dikh rahe hain":
+      "Taaza nahi ho saka: "+(err&&err.message?err.message:"masla aa gaya"),"err");
+  });
+}
+function scheduleSave(){
+  saveLocal();
+  setStatus(syncConfigured()?"Likha ja raha hai…":"Local save hai (sync band hai)","busy");
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){ runSync(); },1200);
+}
+function flushSave(){
+  clearTimeout(saveTimer);
+  saveLocal();
+  if(dirty) runSync();
+}
+
+/* ---------- Editor events ---------- */
+function onEdit(){
+  var n=activeNote(); if(!n) return;
+  n.title=$("titleInput").value;
+  n.body=$("bodyInput").value;
+  n.updatedAt=Date.now();
+  dirty=true;
+  updateCounts(); renderList(); scheduleSave();
+}
+$("titleInput").addEventListener("input",onEdit);
+$("bodyInput").addEventListener("input",onEdit);
+$("search").addEventListener("input",renderList);
+$("newBtn").addEventListener("click",function(){
+  if(dirty) flushSave();
+  var n=newNote("",""); activeId=n.id; dirty=true;
+  saveLocal(); renderList(); renderEditor(false);
+  $("sidebar").classList.remove("open");
+  $("titleInput").focus();
+  scheduleSave();
+});
+$("deleteBtn").addEventListener("click",function(){
+  var n=activeNote(); if(!n) return;
+  var name=n.title||"Bina title note";
+  if(!confirm("“"+name+"” delete kar dun? Ye doosri device se bhi hat jayega.")) return;
+  n.deleted=true; n.updatedAt=Date.now(); dirty=true;
+  activeId=null; ensureNote();
+  saveLocal(); renderList(); renderEditor(false);
+  toast("Note delete ho gaya");
+  scheduleSave();
+});
+$("copyBtn").addEventListener("click",function(){
+  var text=$("bodyInput").value;
+  function done(){ toast("Text copy ho gaya ✓"); }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done,function(){ fallbackCopy(); });
+  }else fallbackCopy();
+  function fallbackCopy(){
+    $("bodyInput").select();
+    try{ document.execCommand("copy"); done(); }
+    catch(e){ toast("Copy nahi ho saka — text select karke khud copy kar lo."); }
+  }
+});
+$("downloadBtn").addEventListener("click",function(){
+  var n=activeNote(); if(!n) return;
+  var name=(n.title||"note").replace(/[\\/:*?"<>|]+/g,"-").trim()||"note";
+  var blob=new Blob([n.body||""],{type:"text/plain;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name+".txt";
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+  toast("Download ho gaya ✓");
+});
+$("refreshBtn").addEventListener("click",function(){
+  if(dirty){ flushSave(); }
+  refreshRemote(true);
+});
+$("menuBtn").addEventListener("click",function(){
+  $("sidebar").classList.toggle("open");
+});
+
+/* ---------- Theme ---------- */
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme",t);
+  $("themeBtn").textContent=(t==="dark")?"☀️":"🌙";
+  try{ localStorage.setItem(LS_THEME,t); }catch(e){}
+}
+$("themeBtn").addEventListener("click",function(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  applyTheme(cur==="dark"?"light":"dark");
+});
+
+/* ---------- Settings ---------- */
+function openSettings(){
+  $("ghOwner").value=settings.owner||"";
+  $("ghRepo").value=settings.repo||"";
+  $("ghBranch").value=settings.branch||"main";
+  $("ghToken").value=""; /* token kabhi screen par wapas nahi dikhaya jata */
+  $("ghToken").placeholder=settings.token?
+    "Token pehle se save hai — badalna ho to naya paste karo":"Token yahan paste karo";
+  $("tokenHint").textContent=settings.token?
+    "Token is browser mein save hai (dikhaya nahi jata). Khali chhoro ge to purana hi rahega.":
+    "Fine-grained token banao: sirf data repo tak rasai, “Contents” permission Read and write.";
+  var r=$("testResult"); r.style.display="none"; r.textContent="";
+  $("settingsBack").classList.add("open");
+}
+function closeSettings(){ $("settingsBack").classList.remove("open"); }
+function readSettingsForm(){
+  return {
+    owner:$("ghOwner").value.trim(),
+    repo:$("ghRepo").value.trim(),
+    branch:$("ghBranch").value.trim()||"main",
+    token:$("ghToken").value.trim()||settings.token||""
+  };
+}
+function showTest(msg,ok){
+  var r=$("testResult");
+  r.textContent=msg; r.className=ok?"ok":"err"; r.style.display="block";
+}
+$("settingsBtn").addEventListener("click",openSettings);
+$("closeSettingsBtn").addEventListener("click",closeSettings);
+$("settingsBack").addEventListener("click",function(e){
+  if(e.target===$("settingsBack")) closeSettings();
+});
+$("saveSettingsBtn").addEventListener("click",function(){
+  settings=readSettingsForm();
+  saveSettingsLocal();
+  $("ghToken").value="";
+  if(syncConfigured()){
+    toast("Settings save ho gayin — sync shuru kar raha hoon…");
+    closeSettings();
+    refreshRemote(false).then(function(){ runSync(); });
+  }else{
+    toast("Settings save ho gayin. Sync ke liye username, repo aur token teeno chahiye.");
+    setStatus("Local save hai (sync band hai)","ok");
+  }
+});
+$("disconnectBtn").addEventListener("click",function(){
+  if(!confirm("Sync band kar dun? Token is browser se hat jayega. Notes is device par local rahenge, GitHub wali copy bhi wahi rahegi.")) return;
+  settings.token=""; saveSettingsLocal();
+  $("ghToken").value=""; $("ghToken").placeholder="Token yahan paste karo";
+  showTest("Sync band ho gaya, token hata diya gaya hai. Ab local mode hai.",true);
+  setStatus("Local save hai (sync band hai)","ok");
+});
+$("testBtn").addEventListener("click",function(){
+  var s=readSettingsForm();
+  if(!s.owner||!s.repo||!s.token){
+    showTest("Pehle username, repo ka naam aur token — teeno dalo, phir test karo.",false);
+    return;
+  }
+  showTest("Test ho raha hai…",true);
+  var headers={"Authorization":"Bearer "+s.token,
+               "Accept":"application/vnd.github+json",
+               "X-GitHub-Api-Version":"2022-11-28"};
+  fetch("https://api.github.com/repos/"+encodeURIComponent(s.owner)+"/"+encodeURIComponent(s.repo),
+        {headers:headers,cache:"no-store"})
+  .then(function(res){
+    if(!res.ok) throw new Error(ghErrorText(res.status));
+    return res.json();
+  })
+  .then(function(repo){
+    var canPush=repo.permissions&&repo.permissions.push;
+    var priv=repo.private?"private hai ✓":"PUBLIC hai ⚠ — notes sab ko dikh sakte hain, private repo use karo!";
+    if(!canPush){
+      showTest("Repo mil gayi ("+priv+"), lekin token ko likhne (push) ki ijazat nahi lagti. Token mein “Contents: Read and write” check karo.",false);
+      return;
+    }
+    showTest("Connection theek hai ✓ Repo "+priv+" Ab “Save karo” dabao, sync shuru ho jayega.",true);
+  })
+  .catch(function(err){
+    showTest("Connection nahi hua: "+(err&&err.message?err.message:"internet check karo"),false);
+  });
+});
+
+/* ---------- Shuruaat ---------- */
+(function init(){
+  var theme=null;
+  try{ theme=localStorage.getItem(LS_THEME); }catch(e){}
+  if(!theme) theme=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";
+  applyTheme(theme);
+
+  loadLocal(); ensureNote();
+  renderList(); renderEditor(false);
+
+  if(syncConfigured()){
+    setStatus("GitHub se taaza notes la raha hoon…","busy");
+    refreshRemote(false);
+  }else{
+    setStatus("Local mode — sync ke liye ⚙ Settings dekho","ok");
+  }
+
+  /* Har 30 second mein doosri device ki tabdeeli check karo */
+  setInterval(function(){
+    if(document.visibilityState==="visible"&&!syncing) refreshRemote(false);
+  },30000);
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible"&&!syncing) refreshRemote(false);
+  });
+  window.addEventListener("online",function(){
+    toast("Internet aa gaya — sync kar raha hoon…");
+    if(dirty) runSync(); else refreshRemote(false);
+  });
+  window.addEventListener("beforeunload",function(){ saveLocal(); });
+})();
+</script>
+</body>
+</html>
